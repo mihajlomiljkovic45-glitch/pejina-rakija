@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head><meta charset="utf-8"/><meta name="viewport" content="width=device-width,initial-scale=1"/><title>Pejina Rakija</title>
+<style>html,body{height:100%;margin:0;background:#000;color:#ddd;font-family:system-ui,Segoe UI,Roboto,Arial;overflow:hidden}canvas{display:block;width:100vw;height:100vh}</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<script>
+(() => {
+  const canvas = document.getElementById('game');
+  const ctx = canvas.getContext('2d');
+  let W = window.innerWidth, H = window.innerHeight; canvas.width=W; canvas.height=H;
+  const world = {player:{x:W/2,y:H/2,angle:0}, pages:[], teslas:[], enemy:{x:200,y:200}, collected:0, battery:100, flashlightOn:true, gameState:'playing'};
+  function rand(a,b){return Math.random()*(b-a)+a}
+  function placePages(n){world.pages=[]; for(let i=0;i<n;i++){ world.pages.push({x:rand(40,W-40), y:rand(40,H-40), picked:false}) }}
+  placePages(8);
+
+  // Basic audio context
+  const AudioContext = window.AudioContext || window.webkitAudioContext;
+  const audioCtx = new AudioContext();
+
+  function speakPejo(){
+    try{
+      if(window.speechSynthesis){
+        const utter = new SpeechSynthesisUtterance('pejooooo');
+        const voices = window.speechSynthesis.getVoices ? window.speechSynthesis.getVoices() : [];
+        const sr = voices.find(v=>/sr|serbian/i.test(v.lang)) || voices[0];
+        if(sr) utter.voice = sr;
+        utter.volume=0.8; utter.rate=0.9; utter.pitch=0.8;
+        window.speechSynthesis.cancel(); window.speechSynthesis.speak(utter); return;
+      }
+    }catch(e){}
+    // fallback tonal whisper
+    try{
+      const now = audioCtx.currentTime;
+      const o = audioCtx.createOscillator(); const g = audioCtx.createGain();
+      o.type='sine'; o.frequency.value=300; g.gain.value=0.02;
+      o.connect(g); g.connect(audioCtx.destination); o.start(); o.stop(now + 0.6);
+    }catch(e){}
+  }
+
+  // Spawn Tesla occasionally
+  function spawnTesla(){
+    const t = {x: world.player.x + rand(-600,600), y: world.player.y + rand(-400,400), life: 3.2};
+    world.teslas.push(t);
+    speakPejo();
+  }
+  setInterval(spawnTesla, 5000 + Math.random()*9000);
+
+  // simple draw loop
+  function draw(){
+    ctx.fillStyle='#030305'; ctx.fillRect(0,0,W,H);
+    // pages
+    for(const p of world.pages){ if(!p.picked){ ctx.fillStyle='rgba(255,240,180,0.9)'; ctx.beginPath(); ctx.arc(p.x,p.y,10,0,Math.PI*2); ctx.fill(); } }
+    // teslas
+    for(const t of world.teslas){ ctx.save(); ctx.globalAlpha = Math.max(0, t.life/3.2); ctx.fillStyle='rgba(200,220,255,0.8)'; ctx.beginPath(); ctx.arc(t.x,t.y,40,0,Math.PI*2); ctx.fill(); ctx.restore(); t.life -= 0.016; }
+    // player crosshair
+    ctx.fillStyle='#ddd'; ctx.fillRect(W/2-2, H/2-10,4,20); ctx.fillRect(W/2-10, H/2-2,20,4);
+  }
+
+  function loop(){ draw(); requestAnimationFrame(loop); }
+  loop();
+
+  // resume audio on first gesture (browser policy)
+  window.addEventListener('click', ()=>{ audioCtx.resume && audioCtx.resume(); });
+
+})();
+</script>
+</body></html>
